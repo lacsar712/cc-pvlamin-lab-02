@@ -10,25 +10,56 @@
   <div class="page-main main-pad">
 
     <header>
-      <h1>串焊排版</h1>
+      <h1>串焊排版 · 试排锁指挥席</h1>
       <p class="muted">玻璃到料 → 串焊排版 → 层压批 → 抽真空段 → 固化温区 → EL 检测 → 边框封装 → 出厂层压签</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
+    <!-- ===== PV02 试排锁总览（与层压主屏/真空台/固化/EL 共用同一读模型） ===== -->
+    <section class="card pv02-card">
+      <div class="pv02-head">
+        <h2>PV02 试排形态 · 三面同锁联读板</h2>
+        <button type="button" class="btn-sm btn-ghost" id="btn-pv-refresh">刷新锁态</button>
+        <button type="button" class="btn-sm btn-ghost" id="btn-reconcile">跨表账实对账</button>
+        <span id="reconcile-chip"></span>
+      </div>
+      <div id="pv-board" class="muted">加载试排锁视图…</div>
+      <div id="reconcile-out"></div>
+    </section>
+
+    <!-- ===== 串焊排版列表：试排徽不亮则正式分区不增 ===== -->
+    <section class="card pv02-card">
+      <div class="card-head">
+        <h2>串焊排版列表（试排徽 / 正式徽）</h2>
+        <button type="button" id="btn-refresh">刷新在仓</button>
+      </div>
+      <p class="pv02-sub">点「详情/处置」打开排版详情卡：甲路点正式层压（试排态整笔拒写并回写拒因）、乙路沉开批意图（影子票双写）、清账抬正（影子转正式 + 只读归档）。</p>
+      <div id="layout-board"></div>
+    </section>
+
+    <!-- ===== 排版详情占用：拒因写在排版详情 ===== -->
+    <section class="card pv02-card" id="card-section">
+      <div class="card-head"><h2>排版详情 · 占用与拒因</h2><span id="card-title" class="muted">未选择排版卡</span></div>
+      <div id="card-detail" class="muted">点击上方列表的「详情/处置」。锚点夹具为 <b>TRIAL-ROW-3</b>（试排样条还没清账抬正）。</div>
+    </section>
+
+    <!-- ===== 原有通用在仓表 / 写入 / 汇总 / 联读 / 阻断队列（保持模板能力） ===== -->
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在仓数据（string_layout 原始表）</h2></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
-      <h2>本工序写入</h2>
+      <h2>本工序写入（通用排版建档/改态）</h2>
       <form id="action-form" class="grid-form" data-write-only>
         <label>layout_no<input name="layout_no" type="text" required /></label>
         <label>glass_lot<input name="glass_lot" type="text" required /></label>
         <label>cell_count<input name="cell_count" type="number" required /></label>
-        <label>status<input name="status" type="text" required /></label>
+        <label>status<input name="status" type="text" required placeholder="试排 / 正式" /></label>
         <label>note<input name="note" type="text" /></label>
         <button type="submit" data-write-only>提交写入</button>
       </form>
+      <p class="flow-note">提示：把状态直接改为「正式」会触发抬正联动（乙路影子票转正式并归档）；PV02 处置请优先使用上方详情卡的甲/乙按钮。</p>
     </section>
     <section class="card">
       <h2>工序汇总</h2>
@@ -37,7 +68,7 @@
     <section class="card">
       <h2>联读</h2>
       <div class="row">
-        <label>引用键<input id="cross-ref" placeholder="批号/引用" /></label>
+        <label>引用键<input id="cross-ref" placeholder="批号/排版号" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>

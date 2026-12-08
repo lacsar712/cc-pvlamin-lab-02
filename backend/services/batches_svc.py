@@ -36,6 +36,13 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
+    # PV02 试排锁：正式族层压批必须走甲路事务（试排整笔拒写 / 正式唯一认领双写）
+    if str(data.get("status") or "") in ("正式", "已完成", "已封", "已签发"):
+        from services import trial_lock
+        return trial_lock.open_formal_batch(
+            layout_no=data.get("layout_no"), payload=data, actor=actor,
+            request_id=data.get("request_id"), edge_status=str(data.get("status")),
+        )
     cols = ['batch_no', 'layout_no', 'stack_pcs', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
@@ -51,6 +58,12 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if not item:
         raise ValueError("写入后读取失败")
     return item
+
+
+def bench() -> dict[str, Any]:
+    """层压批席主屏：formal 正式分区 / locked 试排红锁检疫 / trial 练习琥珀。"""
+    from services import trial_lock
+    return trial_lock.batches_bench()
 
 
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:

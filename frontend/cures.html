@@ -15,8 +15,16 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card pv02-card">
+      <div class="pv02-head">
+        <h2>固化温区 · 曲线预挂读轨（仅绿灯正式链）</h2>
+        <button type="button" class="btn-sm btn-ghost" id="btn-curve-refresh">刷新曲线</button>
+        <span id="curve-counts"></span>
+      </div>
+      <div id="curve-board" class="muted">加载固化曲线预挂视图…</div>
+    </section>
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在仓数据（cure_zone 原始表）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">

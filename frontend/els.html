@@ -15,8 +15,15 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card pv02-card">
+      <div class="pv02-head">
+        <h2>EL 检测 · PV02 试排锁同锁联读条</h2>
+        <button type="button" class="btn-sm btn-ghost" id="btn-el-trial-refresh">刷新锁态</button>
+      </div>
+      <div id="el-trial-strip" class="muted">加载试排锁联读…</div>
+    </section>
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在仓数据（el_inspect 原始表）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">

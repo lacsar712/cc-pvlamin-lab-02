@@ -21,7 +21,9 @@ def _dispatch(req, resp):
         except Exception:
             body = {}
     cookies = {k: v for k, v in (req.cookies or {}).items()}
-    headers = {k: v for k, v in req.headers.items()}
+    # 头键统一小写：http_core/session_util 据此做大小写不敏感的 token 提取
+    # （Falcon 从 WSGI HTTP_* 还原出的键可能是全大写 X-PVLAMIN-TOKEN）。
+    headers = {str(k).lower(): v for k, v in (req.headers.items() or [])}
     st, b, ct, set_c, del_c, redir = handle(req.method, full, body, cookies, headers)
     if redir:
         resp.status = falcon.HTTP_302
@@ -31,7 +33,12 @@ def _dispatch(req, resp):
     resp.content_type = ct
     resp.data = b
     if set_c:
-        resp.set_cookie(set_c[0], set_c[1], http_only=True, path="/", max_age=12 * 3600)
+        # 本实验台为纯 HTTP 本地/ docker 端口映射（14501→14500），无 TLS 终止；
+        # Falcon 的 secure_cookies_by_default 默认为 True 会强挂 Secure，
+        # 导致 requests/CookieJar 等严格客户端在 http:// 下不回传会话 Cookie
+        # （页面 302、Cookie 读轨 401）。此处显式关闭，token 头通道不受影响。
+        resp.set_cookie(set_c[0], set_c[1], http_only=True, secure=False,
+                        path="/", max_age=12 * 3600)
     if del_c:
         resp.unset_cookie(del_c, path="/")
 

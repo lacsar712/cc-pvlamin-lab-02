@@ -19,6 +19,12 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     return dict(r) if r else None
 
 
+def curve_view() -> dict[str, Any]:
+    """固化温区曲线挂载读轨：仅绿灯正式链可预挂，红锁批不预挂。"""
+    from services import trial_lock
+    return trial_lock.cure_curve_view()
+
+
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", '升温中')
@@ -32,6 +38,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("hold_c不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    # PV02 纵深防御：固化温区不得为红锁批预挂曲线
+    from services import trial_lock
+    trial_lock.assert_downstream_batch(str(data.get("batch_no") or ""),
+                                        step="固化温区", actor=actor)
     data["hold_c"] = float(data["hold_c"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()

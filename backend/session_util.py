@@ -34,7 +34,18 @@ def _token_from(request) -> str | None:
     try:
         headers = request.headers
         if hasattr(headers, "get"):
-            return _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            t = _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            if t:
+                return t
+        # 适配层（如 Falcon 从 WSGI HTTP_* 还原）可能给出任意大小写键的普通 dict，
+        # 做一次大小写不敏感扫描，保证 X-Pvlamin-Token / x-pvlamin-token / X-PVLAMIN-TOKEN 都可鉴权。
+        if hasattr(headers, "items"):
+            wanted = TOKEN_HDR.lower()
+            for k, v in headers.items():
+                if str(k).lower() == wanted:
+                    t = _norm_token(v)
+                    if t:
+                        return t
     except Exception:
         pass
     return None

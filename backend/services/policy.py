@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from services.rules import pv02_trial_row_lock_rule
+
 ALLOWED = {
     'glass_inbound': ['升温中', '失败', '已完成', '已封', '已签发', '待开', '待染', '待测', '未封', '未干', '未测', '未记', '正式', '草稿', '试压', '试排', '试灰', '试硫', '试酸', '进行中', '降温中'],
     'string_layout': ['升温中', '失败', '已完成', '已封', '已签发', '待开', '待染', '待测', '未封', '未干', '未测', '未记', '正式', '草稿', '试压', '试排', '试灰', '试硫', '试酸', '进行中', '降温中'],
@@ -28,8 +30,17 @@ def transition_note(table: str, old: str, new: str) -> str:
 def policy_bundle() -> dict:
     return {
         "product": 'cc-pvlamin-lab',
+        "instance": 'pvlamin-02',
+        "port": 14501,
         "title": '光伏层压台',
         "chain": '玻璃到料 → 串焊排版 → 层压批 → 抽真空段 → 固化温区 → EL 检测 → 边框封装 → 出厂层压签',
         "forbid": '硫化Tc90/生胎入模/鞣制灰碱/游丝位差/试块标养/F0杀菌/窑火入窑',
         "tables": list(ALLOWED.keys()),
+        "pv02_trial_row_lock": pv02_trial_row_lock_rule(),
+        "lamp_contract": {
+            "green": "正式排版 × 正式层压边，可进真空待测/固化预挂正式读轨",
+            "red": "正式层压边引用试排/非正/缺失排版，整笔隔离并回写拒因",
+            "amber": "非正状态层压批（试压/练习），仅练习轨可见",
+            "shadow": "乙路意图影子票，旁路双写，绝不混入正式读轨",
+        },
     }

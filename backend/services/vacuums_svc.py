@@ -19,6 +19,12 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     return dict(r) if r else None
 
 
+def candidate_pool() -> dict[str, Any]:
+    """真空待测对账栏：绿灯候选（正式排版×正式批）与红/琥珀 blocked 同灯契约。"""
+    from services import trial_lock
+    return trial_lock.vacuum_candidate_pool()
+
+
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", '待开')
@@ -32,6 +38,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("mbar不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    # PV02 纵深防御：真空段不得挂接红锁批（试排偷开的正式层压边）
+    from services import trial_lock
+    trial_lock.assert_downstream_batch(str(data.get("batch_no") or ""),
+                                        step="抽真空", actor=actor)
     data["mbar"] = float(data["mbar"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()

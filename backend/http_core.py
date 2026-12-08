@@ -47,6 +47,25 @@ def static_bytes(rel: str):
     return 200, fp.read_bytes(), ctype
 
 
+def _unauthorized():
+    return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+
+
+def _forbidden(exc: PermissionError):
+    return json_bytes({"error": str(exc)}, 403) + (None, None, None)
+
+
+def _value_error_response(e: ValueError):
+    """结构化业务错误：PV02 锁错带 code/lock/http_status，其余维持 400。"""
+    payload: dict = {"error": str(e)}
+    code = getattr(e, "code", None)
+    if code:
+        payload["code"] = code
+        payload["lock"] = bool(getattr(e, "lock", True))
+    status = int(getattr(e, "http_status", 400) or 400)
+    return json_bytes(payload, status) + (None, None, None)
+
+
 def handle(method: str, path: str, body: dict | None, cookies: dict, headers: dict, path_params: dict | None = None):
     """Return (status, body_bytes, content_type, set_cookie|None, del_cookie|None, redirect|None)."""
     class R:
@@ -100,13 +119,13 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         try:
             u = require_login(req)
         except PermissionError:
-            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            return _unauthorized()
         return json_bytes({"user": u}) + (None, None, None)
     if method == "GET" and path == "/api/policy":
         try:
             require_login(req)
         except PermissionError:
-            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            return _unauthorized()
         return json_bytes(policy_bundle()) + (None, None, None)
 
     gate = import_module(f"services.{GATE_MOD}")
@@ -114,20 +133,123 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         try:
             require_login(req)
         except PermissionError:
-            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            return _unauthorized()
         return json_bytes(gate.snapshot(req.query.get("ref") or req.query.get("batch_no") or "")) + (None, None, None)
     if method == "GET" and path == "/api/gate/triage":
         try:
             require_login(req)
         except PermissionError:
-            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            return _unauthorized()
         return json_bytes(gate.triage()) + (None, None, None)
     if method == "GET" and path == "/api/gate/board":
         try:
             require_login(req)
         except PermissionError:
-            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            return _unauthorized()
         return json_bytes(gate.board()) + (None, None, None)
+
+    # ===== PV02 试排行锁：三面同锁读轨 + 甲/乙两路写口 =====
+    from services import trial_lock
+
+    if method == "GET" and path == "/api/trial/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        return json_bytes(trial_lock.trial_board()) + (None, None, None)
+    if method == "GET" and path == "/api/trial/lineage":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        ref = req.query.get("ref") or ""
+        return json_bytes(trial_lock.chain_view(ref)) + (None, None, None)
+    if method == "GET" and path == "/api/trial/reconcile":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        return json_bytes(trial_lock.reconcile()) + (None, None, None)
+    if method == "GET" and path == "/api/trial/archive":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        return json_bytes(trial_lock.list_archive()) + (None, None, None)
+    if method == "POST" and path == "/api/trial/intent":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return _forbidden(e)
+        try:
+            data = trial_lock.record_intent(payload=body or {}, actor=u["username"])
+        except ValueError as e:
+            return _value_error_response(e)
+        return json_bytes(data) + (None, None, None)
+    if method == "POST" and path == "/api/trial/promote":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return _forbidden(e)
+        try:
+            data = trial_lock.promote_layout(payload=body or {}, actor=u["username"])
+        except ValueError as e:
+            return _value_error_response(e)
+        return json_bytes(data) + (None, None, None)
+
+    if method == "GET" and path == "/api/strings/card":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        from services import strings_svc
+        try:
+            card_id = int(req.query.get("id") or req.query.get("layout_id") or 0)
+        except (TypeError, ValueError):
+            return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+        try:
+            return json_bytes(strings_svc.card_detail(card_id)) + (None, None, None)
+        except ValueError as e:
+            return _value_error_response(e)
+    if method == "POST" and path.startswith("/api/strings/") and path.endswith("/open-batch"):
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return _forbidden(e)
+        parts = path.strip("/").split("/")
+        # api / strings / {id} / open-batch
+        try:
+            item_id = int(parts[2])
+        except Exception:
+            return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+        from services import strings_svc
+        try:
+            item = strings_svc.open_formal_batch(item_id, body or {}, u["username"])
+        except ValueError as e:
+            return _value_error_response(e)
+        return json_bytes({"item": item}) + (None, None, None)
+
+    if method == "GET" and path == "/api/batches/bench":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        from services import batches_svc
+        return json_bytes(batches_svc.bench()) + (None, None, None)
+    if method == "GET" and path == "/api/vacuums/candidates":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        from services import vacuums_svc
+        return json_bytes(vacuums_svc.candidate_pool()) + (None, None, None)
+    if method == "GET" and path == "/api/cures/curve":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _unauthorized()
+        from services import cures_svc
+        return json_bytes(cures_svc.curve_view()) + (None, None, None)
 
     from services import API_MAP
     for slug, modname in API_MAP.items():
@@ -136,32 +258,32 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             try:
                 require_login(req)
             except PermissionError:
-                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+                return _unauthorized()
             svc = import_module(f"services.{modname}")
             return json_bytes({"items": svc.list_items()}) + (None, None, None)
         if path == base + "/summary" and method == "GET":
             try:
                 require_login(req)
             except PermissionError:
-                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+                return _unauthorized()
             svc = import_module(f"services.{modname}")
             return json_bytes(svc.summarize()) + (None, None, None)
         if path == base and method == "POST":
             try:
                 u = require_write(req)
             except PermissionError as e:
-                return json_bytes({"error": str(e)}, 403) + (None, None, None)
+                return _forbidden(e)
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.create_item(body or {}, u["username"])
             except ValueError as e:
-                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+                return _value_error_response(e)
             return json_bytes({"item": item}) + (None, None, None)
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:
                 u = require_write(req)
             except PermissionError as e:
-                return json_bytes({"error": str(e)}, 403) + (None, None, None)
+                return _forbidden(e)
             parts = path.strip("/").split("/")
             # api/{slug}/{id}/status
             try:
@@ -172,7 +294,7 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             try:
                 item = svc.update_status(item_id, str((body or {}).get("status") or ""), u["username"])
             except ValueError as e:
-                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+                return _value_error_response(e)
             return json_bytes({"item": item}) + (None, None, None)
 
     return 404, b"not found", "text/plain", None, None, None

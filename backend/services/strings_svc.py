@@ -71,7 +71,32 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
+    # PV02：排版由试排/非正抬正为正式 → 联动乙路影子票转正式集 + 试排包归档
+    if status in ("正式", "已完成", "已封", "已签发") and str(old.get("status") or "") not in (
+        "正式", "已完成", "已封", "已签发"
+    ):
+        from services import trial_lock
+        try:
+            trial_lock.promote_layout(layout_id=item_id, actor=actor,
+                                      note=f"排版状态 {old.get('status')}→{status} 抬正联动")
+        except trial_lock.TrialLockError:
+            raise
     return item
+
+
+def card_detail(item_id: int) -> dict[str, Any]:
+    """串焊排版详情卡（锁态/拒因回写/层压占用/真空固化可读集合）。"""
+    from services import trial_lock
+    return trial_lock.card_detail(item_id)
+
+
+def open_formal_batch(item_id: int, payload: dict[str, Any], actor: str) -> dict[str, Any]:
+    """排版详情上的「点正式层压」甲路写口，全部门闩在 trial_lock 事务内。"""
+    from services import trial_lock
+    return trial_lock.open_formal_batch(
+        layout_id=item_id, payload=payload or {}, actor=actor,
+        request_id=(payload or {}).get("request_id"),
+    )
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

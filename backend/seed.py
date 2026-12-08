@@ -14,7 +14,7 @@ def seed_data() -> None:
         if n:
             return
         conn.execute("INSERT INTO glass_inbound(glass_lot, vendor, thick_mm, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['GLAS-01', 'VEND-01', 11.0, '草稿', 'seed-glasses', 'seeder', now_iso(), now_iso()])
-        conn.execute("INSERT INTO string_layout(layout_no, glass_lot, cell_count, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['LAYO-02', 'GLAS-02', 12.0, '试排', 'seed-strings', 'seeder', now_iso(), now_iso()])
+        conn.execute("INSERT INTO string_layout(layout_no, glass_lot, cell_count, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['TRIAL-ROW-3', 'GLAS-ROW-3', 36.0, '试排', '夹具 TRIAL-ROW-3：试排样条还没清账抬正（pvlamin-02 试排锁锚点）', 'seeder', now_iso(), now_iso()])
         conn.execute("INSERT INTO lamin_batch(batch_no, layout_no, stack_pcs, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['BATC-03', 'LAYO-03', 13.0, '试压', 'seed-batches', 'seeder', now_iso(), now_iso()])
         conn.execute("INSERT INTO vacuum_segment(vac_no, batch_no, mbar, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['VAC_-04', 'BATC-04', 14.0, '待开', 'seed-vacuums', 'seeder', now_iso(), now_iso()])
         conn.execute("INSERT INTO cure_zone(zone_no, batch_no, hold_c, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['ZONE-05', 'BATC-05', 15.0, '升温中', 'seed-cures', 'seeder', now_iso(), now_iso()])
